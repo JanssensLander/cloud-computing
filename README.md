@@ -1,98 +1,60 @@
-Lander
-# Storingsmelder
+# Storingsmelder in containers
 
-Een klein meldingensysteem voor storingen. Je meldt een storing via een
-formulier, je ziet de openstaande meldingen in een lijst, en je sluit ze af als
-ze opgelost zijn.
+Lander Janssens
+Cloud computing
 
-Deze applicatie is het startpunt voor **Cloud computing (B-UCLL-MGN13A)**. Je
-werkt er het hele semester mee. De applicatie zelf verandert bijna niet, wat
-verandert is hoe en waar ze draait.
+De applicatie Storingsmelder draait in een docker container met een PostgreSQL-database.
+De meldingen blijven bewaard na opnieuw opstarten.
 
----
+## Vanaf nul starten
+
+Docker Desktop moet draaien.
+
+git clone https://github.com/JanssensLander/cloud-computing.git
+cd cloud-computing
+
+copy .env.example .env
+Vul in .env een wachtwoord in achter POSTGRES_PASSWORD=.
+Gebruik alleen letters en cijfers anders werkt het niet.
+
+docker compose up -d --build
+docker compose ps
+
+Bij db moet staan (healthy) en bij web moet staan Up.
+De applicatie staat op http://localhost:8000 en http://localhost:8000/health toont of alles in orde is.
+
+## Stoppen
+
+docker compose down
+alles stopt maar de meldingen die gemaakt zijn worden behouden
+
+docker compose down -v
+Alles stopt en de meldingen worden ook verwijderd.
 
 ## Wat er in deze repo zit
 
-```
-app.py              de applicatie
-requirements.txt    de pakketten die ze nodig heeft
-templates/          de HTML van de webpagina
-```
+Dockerfile: Bouwt de image van de applicatie |
+.dockerignore: Houdt .git, lokale data en .env uit het image
+compose.yaml: Start de applicatie (web) en de database (db) samen
+.env.example: Toont welke variabelen je in .env moet invullen
+app.py requirements.txt templates/ : Zijn de applicatie zelf
 
-## Wat er bewust niet in zit
+## Wat ik gedaan heb en waarom
 
-Geen Dockerfile en geen compose-bestand. Die schrijf je zelf, dat is precies
-wat je in dit vak leert.
+**Dockerfile.** python:3.14-slim wordt gebruikt ipv python:3.14 omdat deze veel kleiner is en het heeft geen compileerproblemen zoals Alpine kan geven.
+Eerst wordt requirements.txt gekopieerd en worden de pakketten geïnstalleerd pas daarna de rest van de code.
 
----
+**Poort 5432 niet open.** Alleen de applicatie moet aan de database kunnen.
+Alleen poort 8000 van de applicatie is open.
 
-## Wat de applicatie nodig heeft
+**Volumes.** De data van de database staat in het volume pgdata verbonden aan /var/lib/postgresql.
+Het volume storingsdata hangt aan /data van de applicatie.
+Omdat volumes niet in de container zitten blijven de meldingen staan na docker compose down.
 
-| | |
-|---|---|
-| Python | 3.11 of hoger |
-| Pakketten | staan in `requirements.txt` |
-| Poort | 8000, tenzij je `PORT` anders instelt |
+**Wachtwoord buiten de repo.** Het wachtwoord staat in .env en dat bestand staat in .gitignore dus het komt nooit op GitHub.
+.env staat ook in .dockerignore zodat het wachtwoord nooit in de publieke image kan terechtkomen.
 
-## Instellingen
+## Image
 
-Alles wordt geregeld met environment variables. Er staat niets vast in de code,
-en er is geen configuratiebestand dat je moet aanpassen.
-
-| Variabele | Standaard | Wat het doet |
-|---|---|---|
-| `DATABASE_URL` | leeg | Leeg betekent opslaan in een SQLite-bestand. Vul je hier een PostgreSQL-adres in, dan gebruikt de applicatie die database |
-| `SQLITE_PAD` | `/data/storingen.db` | Waar het SQLite-bestand komt te staan |
-| `APP_TITEL` | `Storingsmelder` | De titel bovenaan de pagina |
-| `PORT` | `8000` | De poort waarop de applicatie luistert |
-
-### Twee standen
-
-De applicatie draait met of zonder aparte database.
-
-**Zonder `DATABASE_URL`** schrijft ze naar een SQLite-bestand. Dat werkt meteen
-en je hebt niets anders nodig. Let op waar dat bestand terechtkomt, want daar
-kom je later op terug.
-
-**Met `DATABASE_URL`** praat ze met PostgreSQL. Bijvoorbeeld:
-
-```
-DATABASE_URL=postgresql://storing:geheim@db:5432/storingen
-```
-
-Je hoeft de tabel niet zelf aan te maken. De applicatie doet dat bij het
-opstarten als ze nog niet bestaat.
-
----
-
-## Controleren of ze draait
-
-Naast de gewone pagina is er een adres dat kort antwoordt of alles in orde is:
-
-```
-GET /health
-```
-
-Draait alles, dan krijg je `{"status": "ok", ...}` met code 200. Kan de
-applicatie haar database niet bereiken, dan krijg je code 503. Dat adres komt
-later in het semester nog van pas.
-
----
-
-## Wat je er dit semester mee doet
-
-| Blok | Wat je doet |
-|---|---|
-| Week 1 tot 4 | Je zet deze applicatie in een container en laat ze samen met een database draaien |
-| Week 5 tot 9 | Je zet diezelfde applicatie op een Kubernetes-cluster en maakt ze bereikbaar in je browser |
-| Week 10 tot 11 | Je laat een pipeline het image bouwen en klaarzetten |
-
-Je begint dus nooit opnieuw. Elke opdracht bouwt verder op de vorige.
-
----
-
-## Deze repo is van jou
-
-Je hebt hem gemaakt vanaf het sjabloon, dus dit is jouw kopie. Werk erin, commit
-elke les, en push. Indienen doe je met de link naar een commit. Hoe dat precies
-gaat, staat in de opdrachtbundel op Toledo.
+De image staat publiek op GitHub:
+docker pull ghcr.io/janssenslander/storingsmelder:1.0
